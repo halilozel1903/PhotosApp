@@ -1,6 +1,5 @@
 package com.halil.ozel.photosapp.ui.adapter;
 
-import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
@@ -9,36 +8,24 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.halil.ozel.photosapp.databinding.ItemPhotoBinding;
-import com.halil.ozel.photosapp.repository.PhotoRepository;
 import com.halil.ozel.photosapp.data.Photo;
 import com.halil.ozel.photosapp.utils.ImageLoader;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class PhotosAdapter extends RecyclerView.Adapter<PhotosAdapter.PhotosHolder> {
 
-    private final Context context;
-    private final PhotoRepository repository;
     private final OnPhotoClickListener listener;
     private List<Photo> photoList = new ArrayList<>();
 
     public interface OnPhotoClickListener {
-        void onPhotoClick(String photoUrl);
+        void onPhotoClick(Photo photo);
     }
 
-    // Constructor for use WITH repository injection
-    public PhotosAdapter(Context context, PhotoRepository repository, OnPhotoClickListener listener) {
-        this.context = context;
-        this.repository = repository;
+    public PhotosAdapter(OnPhotoClickListener listener) {
         this.listener = listener;
-    }
-
-    // Simplified constructor for Fragment usage (repository injected separately)
-    public PhotosAdapter(Context context, OnPhotoClickListener listener) {
-        this.context = context;
-        this.listener = listener;
-        this.repository = null; // Repository will be provided per-item if needed
     }
 
     @NonNull
@@ -84,40 +71,21 @@ public class PhotosAdapter extends RecyclerView.Adapter<PhotosAdapter.PhotosHold
                 return;
             }
 
-            // Build URL directly from photo data (more efficient than API call per item)
-            String url = buildPhotoUrl(photo);
+            String url = photo.getImageUrl();
 
             if (url != null) {
+                binding.ivPhoto.setContentDescription(photo.getTitle());
                 ImageLoader.loadImage(binding.ivPhoto, url);
 
                 binding.getRoot().setOnClickListener(view -> {
                     if (listener != null) {
-                        listener.onPhotoClick(url);
+                        listener.onPhotoClick(photo);
                     }
                 });
             } else {
                 // Set placeholder if URL cannot be built
+                binding.getRoot().setOnClickListener(null);
                 binding.ivPhoto.setImageResource(com.halil.ozel.photosapp.R.drawable.ic_launcher_background);
-            }
-        }
-
-        private String buildPhotoUrl(Photo photo) {
-            try {
-                // Build URL directly from Photo object if it has all required data
-                if (photo == null || photo.getId() == null || photo.getSecret() == null ||
-                    photo.getServer() == null || photo.getFarm() == null) {
-                    return null;
-                }
-
-                int farm = Integer.parseInt(photo.getFarm());
-                String server = photo.getServer();
-                String id = photo.getId();
-                String secret = photo.getSecret();
-
-                return "https://farm" + farm + ".staticflickr.com/" +
-                       server + "/" + id + "_" + secret + ".jpg";
-            } catch (NumberFormatException | NullPointerException e) {
-                return null;
             }
         }
     }
@@ -161,7 +129,7 @@ public class PhotosAdapter extends RecyclerView.Adapter<PhotosAdapter.PhotosHold
                 return oldPhoto == newPhoto;
             }
             return oldPhoto.getId() != null && oldPhoto.getId().equals(newPhoto.getId()) &&
-                   oldPhoto.getTitle() != null && oldPhoto.getTitle().equals(newPhoto.getTitle());
+                   Objects.equals(oldPhoto.getTitle(), newPhoto.getTitle());
         }
     }
 }

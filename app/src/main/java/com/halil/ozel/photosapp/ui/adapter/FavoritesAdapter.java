@@ -1,13 +1,11 @@
 package com.halil.ozel.photosapp.ui.adapter;
 
-import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.halil.ozel.photosapp.R;
 import com.halil.ozel.photosapp.data.local.FavoritePhoto;
 import com.halil.ozel.photosapp.databinding.ItemFavoritePhotoBinding;
 import com.halil.ozel.photosapp.utils.ImageLoader;
@@ -17,21 +15,19 @@ import java.util.List;
 
 public class FavoritesAdapter extends RecyclerView.Adapter<FavoritesAdapter.FavoriteViewHolder> {
 
-    private final Context context;
     private final OnFavoriteClickListener clickListener;
     private final OnRemoveFavoriteListener removeListener;
     private List<FavoritePhoto> favoritesList = new ArrayList<>();
 
     public interface OnFavoriteClickListener {
-        void onFavoriteClick(String photoUrl);
+        void onFavoriteClick(FavoritePhoto photo);
     }
 
     public interface OnRemoveFavoriteListener {
         void onRemoveFavorite(String photoId);
     }
 
-    public FavoritesAdapter(Context context, OnFavoriteClickListener clickListener, OnRemoveFavoriteListener removeListener) {
-        this.context = context;
+    public FavoritesAdapter(OnFavoriteClickListener clickListener, OnRemoveFavoriteListener removeListener) {
         this.clickListener = clickListener;
         this.removeListener = removeListener;
     }
@@ -84,7 +80,7 @@ public class FavoritesAdapter extends RecyclerView.Adapter<FavoritesAdapter.Favo
 
             binding.getRoot().setOnClickListener(v -> {
                 if (clickListener != null && photo.getUrl() != null) {
-                    clickListener.onFavoriteClick(photo.getUrl());
+                    clickListener.onFavoriteClick(photo);
                 }
             });
 

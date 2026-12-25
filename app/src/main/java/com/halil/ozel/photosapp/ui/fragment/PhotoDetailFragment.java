@@ -1,5 +1,6 @@
 package com.halil.ozel.photosapp.ui.fragment;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -32,6 +33,7 @@ public class PhotoDetailFragment extends Fragment {
     private FragmentPhotoDetailBinding binding;
     private String posterUrl;
     private String photoId;
+    private String title;
 
     @Inject
     FavoritesManager favoritesManager;
@@ -49,7 +51,9 @@ public class PhotoDetailFragment extends Fragment {
 
         if (getArguments() != null) {
             posterUrl = getArguments().getString(Constants.EXTRA_POSTER_URL);
-            photoId = getArguments().getString("photoId", posterUrl); // Use URL as fallback ID
+            photoId = getArguments().getString(Constants.EXTRA_PHOTO_ID, posterUrl); // Use URL as fallback ID
+            title = getArguments().getString(Constants.EXTRA_TITLE, "");
+            binding.ivPhotoDetail.setContentDescription(title);
             if (posterUrl != null) {
                 ImageLoader.loadDetailImage(binding.ivPhotoDetail, posterUrl);
             }
@@ -97,7 +101,7 @@ public class PhotoDetailFragment extends Fragment {
                 Toast.makeText(getContext(), R.string.removed_from_favorites, Toast.LENGTH_SHORT).show();
             }
         } else {
-            FavoritePhoto favorite = new FavoritePhoto(photoId, posterUrl, "Photo " + photoId);
+            FavoritePhoto favorite = new FavoritePhoto(photoId, posterUrl, title);
             favoritesManager.addFavorite(favorite);
             if (getContext() != null) {
                 Toast.makeText(getContext(), R.string.added_to_favorites, Toast.LENGTH_SHORT).show();
@@ -113,14 +117,22 @@ public class PhotoDetailFragment extends Fragment {
         
         if (favoritesManager.isFavorite(photoId)) {
             binding.btnFavorite.setImageResource(android.R.drawable.star_big_on);
+            binding.btnFavorite.setContentDescription(getString(R.string.remove_favorite));
         } else {
             binding.btnFavorite.setImageResource(android.R.drawable.star_big_off);
+            binding.btnFavorite.setContentDescription(getString(R.string.add_to_favorites));
         }
     }
 
     private void sharePhoto() {
-        // Share functionality can be implemented here
-        Toast.makeText(requireContext(), "Share feature coming soon!", Toast.LENGTH_SHORT).show();
+        if (posterUrl == null) {
+            return;
+        }
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, title)
+                .putExtra(Intent.EXTRA_TEXT, posterUrl);
+        startActivity(Intent.createChooser(send, getString(R.string.share)));
     }
 
     @Override
