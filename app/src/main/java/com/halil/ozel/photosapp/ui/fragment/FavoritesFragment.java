@@ -55,10 +55,12 @@ public class FavoritesFragment extends Fragment {
         GridLayoutManager layoutManager = new GridLayoutManager(requireContext(), Constants.GRID_COLUMNS);
         binding.rvFavorites.setLayoutManager(layoutManager);
 
-        adapter = new FavoritesAdapter(requireContext(), photoUrl -> {
-            if (photoUrl != null && binding != null) {
+        adapter = new FavoritesAdapter(photo -> {
+            if (binding != null) {
                 Bundle bundle = new Bundle();
-                bundle.putString(Constants.EXTRA_POSTER_URL, photoUrl);
+                bundle.putString(Constants.EXTRA_POSTER_URL, photo.getUrl());
+                bundle.putString(Constants.EXTRA_PHOTO_ID, photo.getId());
+                bundle.putString(Constants.EXTRA_TITLE, photo.getTitle());
                 Navigation.findNavController(binding.getRoot())
                         .navigate(R.id.action_favoritesFragment_to_photoDetailFragment, bundle);
             }

@@ -1,86 +1,104 @@
 package com.halil.ozel.photosapp.viewmodel;
 
+import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
 import com.halil.ozel.photosapp.data.Photo;
+import com.halil.ozel.photosapp.data.ResponsePhotos;
 import com.halil.ozel.photosapp.repository.PhotoRepository;
 import com.halil.ozel.photosapp.utils.Constants;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.inject.Inject;
 
 import dagger.hilt.android.lifecycle.HiltViewModel;
+import retrofit2.Call;
 
 @HiltViewModel
 public class PhotoViewModel extends ViewModel {
     private final PhotoRepository repository;
-    private final MutableLiveData<List<Photo>> photosLiveData = new MutableLiveData<>();
-    private final MutableLiveData<Boolean> loadingLiveData = new MutableLiveData<>();
-    private final MutableLiveData<String> errorLiveData = new MutableLiveData<>();
+    private final MutableLiveData<List<Photo>> photos = new MutableLiveData<>(new ArrayList<>());
+    private final MutableLiveData<Boolean> loading = new MutableLiveData<>(false);
+    private final MutableLiveData<PhotoRepository.Failure> error = new MutableLiveData<>();
 
-    private final List<Photo> allPhotos = new ArrayList<>();
-    private int currentPage = 1;
+    // New uploads push photos to the next page, so the same photo can arrive twice.
+    private final Map<String, Photo> photosById = new LinkedHashMap<>();
+    private int loadedPages = 0;
+    private boolean lastPageReached = false;
+    private Call<ResponsePhotos> call;
 
     @Inject
     public PhotoViewModel(PhotoRepository repository) {
         this.repository = repository;
-        loadPhotos(currentPage);
+        loadNextPage();
     }
 
-    public void loadPhotos(int page) {
-        if (loadingLiveData.getValue() != null && loadingLiveData.getValue()) {
-            // Already loading, prevent duplicate requests
+    /** A page only counts as loaded after it arrived, so a failed page is tried again. */
+    public void loadNextPage() {
+        if (Boolean.TRUE.equals(loading.getValue()) || lastPageReached) {
             return;
         }
-        
-        loadingLiveData.setValue(true);
-
-        LiveData<List<Photo>> photosLiveDataFromRepo = repository.getPhotos(Constants.ITEMS_PER_PAGE, page);
-        
-        androidx.lifecycle.Observer<List<Photo>> observer = new androidx.lifecycle.Observer<List<Photo>>() {
-            @Override
-            public void onChanged(List<Photo> photos) {
-                loadingLiveData.setValue(false);
-                if (photos != null && !photos.isEmpty()) {
-                    allPhotos.addAll(photos);
-                    photosLiveData.setValue(new ArrayList<>(allPhotos));
-                } else if (photos == null) {
-                    errorLiveData.setValue("Failed to load photos. Please check your connection.");
-                } else {
-                    errorLiveData.setValue("No more photos available.");
-                }
-                // Remove observer to prevent memory leaks
-                photosLiveDataFromRepo.removeObserver(this);
-            }
-        };
-        
-        photosLiveDataFromRepo.observeForever(observer);
+        load(loadedPages + 1);
     }
 
-    public void loadNextPage() {
-        currentPage++;
-        loadPhotos(currentPage);
-    }
-
+    /** Keeps the photos on the screen until the first page is back. */
     public void refresh() {
-        allPhotos.clear();
-        currentPage = 1;
-        loadPhotos(currentPage);
+        if (call != null) {
+            call.cancel();
+        }
+        lastPageReached = false;
+        load(1);
+    }
+
+    private void load(int page) {
+        loading.setValue(true);
+        error.setValue(null);
+        call = repository.getPhotos(Constants.ITEMS_PER_PAGE, page, new PhotoRepository.PhotosCallback() {
+            @Override
+            public void onPhotos(@NonNull List<Photo> newPhotos) {
+                if (page == 1) {
+                    photosById.clear();
+                }
+                for (Photo photo : newPhotos) {
+                    photosById.putIfAbsent(photo.getId(), photo);
+                }
+                loadedPages = page;
+                lastPageReached = newPhotos.isEmpty();
+                loading.setValue(false);
+                photos.setValue(new ArrayList<>(photosById.values()));
+            }
+
+            @Override
+            public void onFailure(@NonNull PhotoRepository.Failure failure) {
+                loading.setValue(false);
+                error.setValue(failure);
+            }
+        });
     }
 
     public LiveData<List<Photo>> getPhotos() {
-        return photosLiveData;
+        return photos;
     }
 
     public LiveData<Boolean> getLoading() {
-        return loadingLiveData;
+        return loading;
     }
 
-    public LiveData<String> getError() {
-        return errorLiveData;
+    /** The reason of the last failure, or null. */
+    public LiveData<PhotoRepository.Failure> getError() {
+        return error;
+    }
+
+    @Override
+    protected void onCleared() {
+        if (call != null) {
+            call.cancel();
+        }
     }
 }

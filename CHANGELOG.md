@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1] - 2026-12-25
+
+### Changed
+- The Flickr API key comes from `local.properties` or the environment, not from the source
+- Android 15 and newer draw the app edge to edge, with the toolbar below the status bar
+- Current versions of Gradle, the Android Gradle plugin, AndroidX, Hilt, Glide, Retrofit and OkHttp; target SDK 37, minimum SDK 24
+
+### Added
+- Sharing a photo
+- A message in place of the grid when the first load fails
+
+### Fixed
+- A page was skipped when it was requested while another one was loading, or when it failed
+- Photos no longer appear twice when new uploads move them to the next page
+- Favorites show the title of the photo instead of its address
+
+### Removed
+- The search button, which only showed "coming soon"
+- Unused activities, API calls and logging that wrote the API key to the log
+
 ## [Unreleased] - 2025-01-21
 
 ### Added - Stability & Safety Improvements 🛡️

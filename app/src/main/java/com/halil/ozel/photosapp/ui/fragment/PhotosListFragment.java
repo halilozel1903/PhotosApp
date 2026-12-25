@@ -7,6 +7,7 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -19,6 +20,7 @@ import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.halil.ozel.photosapp.BuildConfig;
 import com.halil.ozel.photosapp.R;
 import com.halil.ozel.photosapp.databinding.FragmentPhotosListBinding;
 import com.halil.ozel.photosapp.ui.adapter.PhotosAdapter;
@@ -33,9 +35,6 @@ public class PhotosListFragment extends Fragment {
     private PhotosAdapter photosAdapter;
     private PhotoViewModel viewModel;
     private GridLayoutManager gridLayoutManager;
-
-    private boolean isLoading = false;
-    private int pastVisibleItems, visibleItemCount, totalItemCount, previousTotal = 0;
 
     @Nullable
     @Override
@@ -69,9 +68,6 @@ public class PhotosListFragment extends Fragment {
                     Navigation.findNavController(binding.getRoot())
                             .navigate(R.id.action_photosListFragment_to_favoritesFragment);
                     return true;
-                } else if (itemId == R.id.action_search) {
-                    Toast.makeText(requireContext(), "Search feature coming soon!", Toast.LENGTH_SHORT).show();
-                    return true;
                 } else if (itemId == R.id.action_about) {
                     showAboutDialog();
                     return true;
@@ -90,11 +86,13 @@ public class PhotosListFragment extends Fragment {
         binding.rvPhotos.setHasFixedSize(true);
         binding.rvPhotos.setLayoutManager(gridLayoutManager);
 
-        photosAdapter = new PhotosAdapter(requireContext(), photoUrl -> {
-            if (photoUrl != null && binding != null) {
+        photosAdapter = new PhotosAdapter(photo -> {
+            if (binding != null) {
                 // Navigate to detail fragment
                 Bundle bundle = new Bundle();
-                bundle.putString(Constants.EXTRA_POSTER_URL, photoUrl);
+                bundle.putString(Constants.EXTRA_POSTER_URL, photo.getImageUrl());
+                bundle.putString(Constants.EXTRA_PHOTO_ID, photo.getId());
+                bundle.putString(Constants.EXTRA_TITLE, photo.getTitle());
                 Navigation.findNavController(binding.getRoot())
                         .navigate(R.id.action_photosListFragment_to_photoDetailFragment, bundle);
             }
@@ -109,77 +107,50 @@ public class PhotosListFragment extends Fragment {
         
         viewModel = new ViewModelProvider(this).get(PhotoViewModel.class);
 
-        // Observe photos
-        viewModel.getPhotos().observe(getViewLifecycleOwner(), photos -> {
-            if (binding == null) return;
-            
-            if (photos != null && !photos.isEmpty()) {
-                photosAdapter.submitList(photos);
-                binding.emptyView.setVisibility(View.GONE);
-            } else {
-                binding.emptyView.setVisibility(View.VISIBLE);
-            }
-        });
+        viewModel.getPhotos().observe(getViewLifecycleOwner(), photos -> photosAdapter.submitList(photos));
 
-        // Observe loading state
         viewModel.getLoading().observe(getViewLifecycleOwner(), loading -> {
-            if (binding == null) return;
-            
-            if (loading != null) {
-                binding.pbPhoto.setVisibility(loading ? View.VISIBLE : View.GONE);
-                binding.swipeRefresh.setRefreshing(loading);
-                isLoading = loading;
+            boolean firstLoad = loading && photosAdapter.getItemCount() == 0;
+            binding.pbPhoto.setVisibility(firstLoad ? View.VISIBLE : View.GONE);
+            if (!loading) {
+                binding.swipeRefresh.setRefreshing(false);
             }
         });
 
-        // Observe errors
-        viewModel.getError().observe(getViewLifecycleOwner(), error -> {
-            if (binding == null || getContext() == null) return;
-            
-            if (error != null && !error.isEmpty()) {
-                Toast.makeText(getContext(), error, Toast.LENGTH_SHORT).show();
+        // With photos on the screen an error is a short message, without photos it takes their place.
+        viewModel.getError().observe(getViewLifecycleOwner(), failure -> {
+            boolean hasPhotos = photosAdapter.getItemCount() > 0;
+            binding.emptyView.setVisibility(failure != null && !hasPhotos ? View.VISIBLE : View.GONE);
+            if (failure == null) {
+                return;
+            }
+            int message = switch (failure) {
+                case MISSING_KEY -> R.string.error_missing_key;
+                case NETWORK -> R.string.error_network;
+                case SERVICE -> R.string.error_generic;
+            };
+            if (hasPhotos) {
+                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+            } else {
+                binding.emptyView.setText(message);
             }
         });
     }
 
     private void setupScrollListener() {
-        if (binding == null) return;
-        
         binding.rvPhotos.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                super.onScrolled(recyclerView, dx, dy);
-
-                if (gridLayoutManager == null || viewModel == null) return;
-
-                visibleItemCount = gridLayoutManager.getChildCount();
-                totalItemCount = gridLayoutManager.getItemCount();
-                pastVisibleItems = gridLayoutManager.findFirstVisibleItemPosition();
-
-                if (dy > 0) {
-                    if (isLoading) {
-                        if (totalItemCount > previousTotal) {
-                            isLoading = false;
-                            previousTotal = totalItemCount;
-                        }
-                    }
-
-                    if (!isLoading && (totalItemCount - visibleItemCount) <= (pastVisibleItems + Constants.VIEW_THRESHOLD)) {
-                        viewModel.loadNextPage();
-                        isLoading = true;
-                    }
+                int lastVisible = gridLayoutManager.findLastVisibleItemPosition();
+                if (dy > 0 && lastVisible >= photosAdapter.getItemCount() - Constants.VIEW_THRESHOLD) {
+                    viewModel.loadNextPage();
                 }
             }
         });
     }
 
     private void setupSwipeRefresh() {
-        if (binding == null || viewModel == null) return;
-        
-        binding.swipeRefresh.setOnRefreshListener(() -> {
-            previousTotal = 0;
-            viewModel.refresh();
-        });
+        binding.swipeRefresh.setOnRefreshListener(() -> viewModel.refresh());
     }
 
     @Override
@@ -193,6 +164,8 @@ public class PhotosListFragment extends Fragment {
 
         android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(requireContext());
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_about, null);
+        ((TextView) dialogView.findViewById(R.id.tvVersion))
+                .setText(getString(R.string.version, BuildConfig.VERSION_NAME));
         builder.setView(dialogView);
         builder.setPositiveButton(android.R.string.ok, (dialog, which) -> dialog.dismiss());
         builder.create().show();

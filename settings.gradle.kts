@@ -7,11 +7,13 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {
         google()
         mavenCentral()
     }
 }
 
-include ':app'
-rootProject.name='PhotosApp'
+rootProject.name = "PhotosApp"
+
+include(":app")

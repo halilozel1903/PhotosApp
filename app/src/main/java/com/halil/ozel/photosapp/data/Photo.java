@@ -91,4 +91,12 @@ public class Photo {
     public void setIsfamily(String isfamily) {
         this.isfamily = isfamily;
     }
+
+    /** The image address, or null when Flickr left out a part of it. */
+    public String getImageUrl() {
+        if (server == null || id == null || secret == null) {
+            return null;
+        }
+        return "https://live.staticflickr.com/" + server + "/" + id + "_" + secret + ".jpg";
+    }
 }
